@@ -2,7 +2,7 @@
 import base64
 import json
 
-from api import config, speech
+from api import config, speech, transcription
 from engine import audio_store
 
 PROTOCOL_VERSION = "2025-03-26"
@@ -35,8 +35,31 @@ TOOLS = [
             "required": ["audio_id"],
         },
     },
+    {
+        "name": "transcribe_audio",
+        "description": (
+            "Transcribe speech to text with timestamps. Give audio_id (from generate_speech) "
+            "or audio_base64 (WAV, MP3, M4A, WebM and similar). Limited in size and length."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "audio_id": {"type": "string"},
+                "audio_base64": {"type": "string"},
+                "language": {"type": "string", "description": "Optional code such as en; auto-detected if omitted"},
+            },
+        },
+    },
 ]
 TOOL_NAMES = {tool["name"] for tool in TOOLS}
+
+
+def _audio_bytes(args):
+    if args.get("audio_id"):
+        return audio_store.path_for(config.AUDIO_DIR, args["audio_id"]).read_bytes()
+    if args.get("audio_base64"):
+        return base64.b64decode(args["audio_base64"], validate=True)
+    raise ValueError("Provide audio_id or audio_base64")
 
 
 def _call_tool(name, args):
@@ -44,6 +67,8 @@ def _call_tool(name, args):
         return speech.list_voices()
     if name == "generate_speech":
         return speech.create_speech(args.get("text"), args.get("voice"), args.get("speed", 1.0))
+    if name == "transcribe_audio":
+        return transcription.transcribe_audio(_audio_bytes(args), args.get("language"))
     path = audio_store.path_for(config.AUDIO_DIR, args.get("audio_id", ""))
     return {"mime_type": "audio/wav", "base64": base64.b64encode(path.read_bytes()).decode()}
 
@@ -73,7 +98,7 @@ def handle_rpc(message):
         result = {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "lily-voice-studio", "version": "0.1.0"},
+            "serverInfo": {"name": "lily-voice-studio", "version": "0.2.0"},
         }
     elif method == "ping":
         result = {}
