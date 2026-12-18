@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily Voice Studio</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 1rem auto; padding: 0 1rem; }
+  label, button { display: block; margin-top: 1rem; }
+  textarea, input, select, button { width: 100%; font-size: 1rem; padding: .5rem; box-sizing: border-box; }
+  #status { margin-top: 1rem; min-height: 1.5rem; }
+  audio { width: 100%; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Lily Voice Studio</h1>
+
+<label>Access key <input id="key" type="password" autocomplete="off"></label>
+<button id="connect">Connect</button>
+
+<label>Text <textarea id="text" rows="6" maxlength="2000"></textarea></label>
+<label>Voice <select id="voice"></select></label>
+<label>Speed: <span id="speedValue">1.0</span>
+  <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1">
+</label>
+<button id="generate" disabled>Generate</button>
+
+<div id="status" role="status"></div>
+<audio id="player" controls hidden></audio>
+<a id="download" hidden download="speech.wav">Download WAV</a>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const authHeaders = () => ({ Authorization: "Bearer " + $("key").value.trim() });
+const setStatus = (message) => { $("status").textContent = message; };
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...options.headers } });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.detail || "Request failed (" + response.status + ")");
+  }
+  return response;
+}
+
+async function connect() {
+  setStatus("Connecting...");
+  try {
+    const voices = await (await api("/api/voices")).json();
+    $("voice").replaceChildren(...voices.map((v) => new Option(v.name + " (" + v.language + ", " + v.quality + ")", v.id)));
+    sessionStorage.setItem("studioKey", $("key").value.trim());
+    $("generate").disabled = voices.length === 0;
+    setStatus(voices.length ? "Connected." : "No voices installed.");
+  } catch (error) {
+    setStatus(error.message);
+  }
+}
+
+async function generate() {
+  $("generate").disabled = true;
+  setStatus("Generating... the first request after a pause can take a minute.");
+  try {
+    const body = JSON.stringify({ text: $("text").value, voice: $("voice").value, speed: Number($("speed").value) });
+    const created = await (await api("/api/speech", { method: "POST", body, headers: { "Content-Type": "application/json" } })).json();
+    const audio = await (await api("/api/audio/" + created.audio_id)).blob();
+    const url = URL.createObjectURL(audio);
+    $("player").src = url;
+    $("player").hidden = false;
+    $("download").href = url;
+    $("download").hidden = false;
+    setStatus("Done.");
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
+    $("generate").disabled = false;
+  }
+}
+
+$("speed").addEventListener("input", () => { $("speedValue").textContent = Number($("speed").value).toFixed(1); });
+$("connect").addEventListener("click", connect);
+$("generate").addEventListener("click", generate);
+$("key").value = sessionStorage.getItem("studioKey") || "";
+</script>
+</body>
+</html>
