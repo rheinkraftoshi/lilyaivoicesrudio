@@ -9,9 +9,9 @@ def rpc(method, params=None, request_id=1):
     return handle_rpc({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}})
 
 
-def test_tools_list_has_the_three_tools():
+def test_tools_list_has_the_four_tools():
     names = {tool["name"] for tool in rpc("tools/list")["result"]["tools"]}
-    assert names == {"list_voices", "generate_speech", "get_audio_file"}
+    assert names == {"list_voices", "generate_speech", "get_audio_file", "transcribe_audio"}
 
 
 def test_notification_gets_no_reply():

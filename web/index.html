@@ -14,6 +14,7 @@
 </head>
 <body>
 <h1>Lily Voice Studio</h1>
+<p><a href="/transcribe.html">Speech to text</a></p>
 
 <label>Access key <input id="key" type="password" autocomplete="off"></label>
 <button id="connect">Connect</button>
@@ -29,26 +30,14 @@
 <audio id="player" controls hidden></audio>
 <a id="download" hidden download="speech.wav">Download WAV</a>
 
+<script src="studio-api.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
-const authHeaders = () => ({ Authorization: "Bearer " + $("key").value.trim() });
-const setStatus = (message) => { $("status").textContent = message; };
-
-async function api(path, options = {}) {
-  const response = await fetch(path, { ...options, headers: { ...authHeaders(), ...options.headers } });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.detail || "Request failed (" + response.status + ")");
-  }
-  return response;
-}
-
 async function connect() {
   setStatus("Connecting...");
   try {
     const voices = await (await api("/api/voices")).json();
     $("voice").replaceChildren(...voices.map((v) => new Option(v.name + " (" + v.language + ", " + v.quality + ")", v.id)));
-    sessionStorage.setItem("studioKey", $("key").value.trim());
+    saveKey();
     $("generate").disabled = voices.length === 0;
     setStatus(voices.length ? "Connected." : "No voices installed.");
   } catch (error) {
@@ -79,7 +68,6 @@ async function generate() {
 $("speed").addEventListener("input", () => { $("speedValue").textContent = Number($("speed").value).toFixed(1); });
 $("connect").addEventListener("click", connect);
 $("generate").addEventListener("click", generate);
-$("key").value = sessionStorage.getItem("studioKey") || "";
 </script>
 </body>
 </html>

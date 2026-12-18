@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily Voice Studio - Speech to text</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 1rem auto; padding: 0 1rem; }
+  label, button { display: block; margin-top: 1rem; }
+  textarea, input, select, button { width: 100%; font-size: 1rem; padding: .5rem; box-sizing: border-box; }
+  #status { margin-top: 1rem; min-height: 1.5rem; }
+  audio { width: 100%; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Speech to text</h1>
+<p><a href="/">Text to speech</a></p>
+
+<label>Access key <input id="key" type="password" autocomplete="off"></label>
+<label>Audio file <input id="file" type="file" accept="audio/*"></label>
+<button id="record">Record from microphone</button>
+<audio id="preview" controls hidden></audio>
+
+<label>Language code (optional, for example en; blank detects it)
+  <input id="language" maxlength="3" autocomplete="off">
+</label>
+<button id="transcribe" disabled>Transcribe</button>
+
+<div id="status" role="status"></div>
+<label>Transcript <textarea id="result" rows="10" readonly></textarea></label>
+<a id="download" hidden download="transcript.txt">Download transcript</a>
+
+<script src="studio-api.js"></script>
+<script>
+let audioBlob = null;
+let recorder = null;
+
+function setAudio(blob) {
+  audioBlob = blob;
+  $("preview").src = URL.createObjectURL(blob);
+  $("preview").hidden = false;
+  $("transcribe").disabled = false;
+}
+
+async function toggleRecording() {
+  if (recorder) {
+    recorder.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      setAudio(new Blob(chunks, { type: recorder.mimeType }));
+      recorder = null;
+      $("record").textContent = "Record from microphone";
+      setStatus("Recording ready.");
+    };
+    recorder.start();
+    $("record").textContent = "Stop recording";
+    setStatus("Recording...");
+  } catch (error) {
+    setStatus("Microphone unavailable: " + error.message);
+  }
+}
+
+const stamp = (seconds) => String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + (seconds % 60).toFixed(1).padStart(4, "0");
+
+async function transcribe() {
+  $("transcribe").disabled = true;
+  setStatus("Transcribing... the first request after a pause can take a minute.");
+  try {
+    const language = $("language").value.trim().toLowerCase();
+    const path = "/api/transcribe" + (language ? "?language=" + encodeURIComponent(language) : "");
+    const response = await api(path, { method: "POST", body: audioBlob, headers: { "Content-Type": "application/octet-stream" } });
+    const result = await response.json();
+    const lines = result.segments.map((s) => "[" + stamp(s.start) + " - " + stamp(s.end) + "] " + s.text);
+    $("result").value = lines.join("\n");
+    $("download").href = URL.createObjectURL(new Blob([$("result").value], { type: "text/plain" }));
+    $("download").hidden = false;
+    saveKey();
+    setStatus(lines.length ? "Done. Language: " + result.language + ", " + result.duration + " s." : "No speech found.");
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
+    $("transcribe").disabled = false;
+  }
+}
+
+$("file").addEventListener("change", () => { if ($("file").files[0]) setAudio($("file").files[0]); });
+$("record").addEventListener("click", toggleRecording);
+$("transcribe").addEventListener("click", transcribe);
+</script>
+</body>
+</html>
