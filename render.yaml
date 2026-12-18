@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: lily-voice-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: STUDIO_API_KEY
+        generateValue: true
