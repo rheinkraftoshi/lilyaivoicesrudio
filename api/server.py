@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from api import config, editing, speech, transcription
+from api import config, editing, providers, speech, transcription
 from api.auth import require_key
 from api.mcp import handle_rpc
 from api.rate_limit import RateLimitError
@@ -18,6 +18,10 @@ class SpeechRequest(BaseModel):
     text: str
     voice: str
     speed: float = 1.0
+
+
+class PreviewRequest(BaseModel):
+    voice: str
 
 
 class EditRequest(BaseModel):
@@ -45,9 +49,22 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/providers", dependencies=protected)
+def provider_health():
+    return providers.health()
+
+
 @app.get("/api/voices", dependencies=protected)
-def voices():
-    return speech.list_voices()
+def voices(language: str | None = None):
+    return speech.list_voices(language)
+
+
+@app.post("/api/voices/preview", dependencies=protected)
+def preview_voice(body: PreviewRequest):
+    try:
+        return speech.preview_voice(body.voice)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 @app.post("/api/speech", dependencies=protected)

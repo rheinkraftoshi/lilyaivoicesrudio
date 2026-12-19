@@ -10,8 +10,31 @@ PROTOCOL_VERSION = "2025-03-26"
 TOOLS = [
     {
         "name": "list_voices",
-        "description": "List the available text-to-speech voices.",
-        "inputSchema": {"type": "object", "properties": {}},
+        "description": "List the available text-to-speech voices with their language, quality and size.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "language": {"type": "string", "description": "Optional language code prefix such as en or en_GB"}
+            },
+        },
+    },
+    {
+        "name": "get_voice_details",
+        "description": "Describe one voice: provider, language, quality, sample rate, size and whether it is loaded.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"voice": {"type": "string", "description": "Voice id from list_voices"}},
+            "required": ["voice"],
+        },
+    },
+    {
+        "name": "preview_voice",
+        "description": "Say a short fixed English sentence in a voice. Returns an audio_id for get_audio_file.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"voice": {"type": "string", "description": "Voice id from list_voices"}},
+            "required": ["voice"],
+        },
     },
     {
         "name": "generate_speech",
@@ -20,7 +43,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "text": {"type": "string"},
-                "voice": {"type": "string", "description": "Voice id from list_voices"},
+                "voice": {"type": "string", "description": "Voice id from list_voices, such as piper:en_US-lessac-low"},
                 "speed": {"type": "number", "minimum": 0.5, "maximum": 2.0, "default": 1.0},
             },
             "required": ["text", "voice"],
@@ -88,7 +111,11 @@ def _audio_bytes(args):
 
 def _call_tool(name, args):
     if name == "list_voices":
-        return speech.list_voices()
+        return speech.list_voices(args.get("language"))
+    if name == "get_voice_details":
+        return speech.get_voice(args.get("voice"))
+    if name == "preview_voice":
+        return speech.preview_voice(args.get("voice"))
     if name == "generate_speech":
         return speech.create_speech(args.get("text"), args.get("voice"), args.get("speed", 1.0))
     if name == "transcribe_audio":
@@ -126,7 +153,7 @@ def handle_rpc(message):
         result = {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "lily-voice-studio", "version": "0.3.0"},
+            "serverInfo": {"name": "lily-voice-studio", "version": "0.4.0"},
         }
     elif method == "ping":
         result = {}
