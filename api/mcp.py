@@ -2,7 +2,7 @@
 import base64
 import json
 
-from api import config, rate_limit, speech, transcription
+from api import config, editing, rate_limit, speech, transcription
 from engine import audio_store
 
 PROTOCOL_VERSION = "2025-03-26"
@@ -28,7 +28,7 @@ TOOLS = [
     },
     {
         "name": "get_audio_file",
-        "description": "Fetch a generated WAV as base64. Files expire after about an hour.",
+        "description": "Fetch stored audio (generated or edited) as base64. Files expire after about an hour.",
         "inputSchema": {
             "type": "object",
             "properties": {"audio_id": {"type": "string"}},
@@ -50,6 +50,30 @@ TOOLS = [
             },
         },
     },
+    {
+        "name": "edit_audio",
+        "description": (
+            "Join, trim, change the volume of and convert stored audio. The clips in audio_ids are joined "
+            "in order, then start and end (seconds) cut the joined audio, then gain_db changes the volume. "
+            "Returns a new audio_id; the originals are kept."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "audio_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                "start": {"type": "number", "minimum": 0},
+                "end": {"type": "number", "minimum": 0},
+                "gain_db": {
+                    "type": "number",
+                    "minimum": -editing.MAX_GAIN_DB,
+                    "maximum": editing.MAX_GAIN_DB,
+                    "default": 0,
+                },
+                "format": {"type": "string", "enum": list(editing.FORMATS), "default": "wav"},
+            },
+            "required": ["audio_ids"],
+        },
+    },
 ]
 TOOL_NAMES = {tool["name"] for tool in TOOLS}
 
@@ -69,8 +93,12 @@ def _call_tool(name, args):
         return speech.create_speech(args.get("text"), args.get("voice"), args.get("speed", 1.0))
     if name == "transcribe_audio":
         return transcription.transcribe_audio(_audio_bytes(args), args.get("language"))
+    if name == "edit_audio":
+        return editing.edit_audio(
+            args.get("audio_ids"), args.get("start"), args.get("end"), args.get("gain_db", 0), args.get("format", "wav")
+        )
     path = audio_store.path_for(config.AUDIO_DIR, args.get("audio_id", ""))
-    return {"mime_type": "audio/wav", "base64": base64.b64encode(path.read_bytes()).decode()}
+    return {"mime_type": audio_store.media_type(path), "base64": base64.b64encode(path.read_bytes()).decode()}
 
 
 def _error(request_id, code, message):
@@ -98,7 +126,7 @@ def handle_rpc(message):
         result = {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "lily-voice-studio", "version": "0.2.0"},
+            "serverInfo": {"name": "lily-voice-studio", "version": "0.3.0"},
         }
     elif method == "ping":
         result = {}

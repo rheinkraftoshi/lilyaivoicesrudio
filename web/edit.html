@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily Voice Studio - Edit audio</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 1rem auto; padding: 0 1rem; }
+  label, button { display: block; margin-top: 1rem; }
+  textarea, input, select, button { width: 100%; font-size: 1rem; padding: .5rem; box-sizing: border-box; }
+  #status { margin-top: 1rem; min-height: 1.5rem; }
+  audio { width: 100%; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Edit audio</h1>
+<p><a href="/">Text to speech</a> | <a href="/transcribe.html">Speech to text</a></p>
+
+<label>Access key <input id="key" type="password" autocomplete="off"></label>
+<label>Audio files (two or more are joined in the order listed below)
+  <input id="files" type="file" accept="audio/*" multiple>
+</label>
+<ol id="chosen"></ol>
+
+<label>Start at, in seconds (optional; counts from the start of the joined audio)
+  <input id="start" type="number" min="0" step="0.1" inputmode="decimal">
+</label>
+<label>End at, in seconds (optional)
+  <input id="end" type="number" min="0" step="0.1" inputmode="decimal">
+</label>
+<label>Volume change in dB (-30 to 30; 0 leaves it as is)
+  <input id="gain" type="number" min="-30" max="30" step="1" value="0" inputmode="decimal">
+</label>
+<label>Format
+  <select id="format">
+    <option value="wav">WAV</option>
+    <option value="mp3">MP3</option>
+    <option value="ogg">OGG</option>
+  </select>
+</label>
+<button id="apply" disabled>Apply</button>
+
+<div id="status" role="status"></div>
+<audio id="player" controls hidden></audio>
+<a id="download" hidden>Download edited audio</a>
+
+<script src="studio-api.js"></script>
+<script>
+function showChosen() {
+  const files = Array.from($("files").files);
+  $("chosen").replaceChildren(...files.map((file) => {
+    const item = document.createElement("li");
+    item.textContent = file.name;
+    return item;
+  }));
+  $("apply").disabled = files.length === 0;
+}
+
+const optionalNumber = (id) => ($(id).value === "" ? undefined : Number($(id).value));
+
+async function upload(file) {
+  const response = await api("/api/audio", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+  return (await response.json()).audio_id;
+}
+
+async function apply() {
+  $("apply").disabled = true;
+  try {
+    const files = Array.from($("files").files);
+    const ids = [];
+    for (const [index, file] of files.entries()) {
+      setStatus("Uploading " + (index + 1) + " of " + files.length + "...");
+      ids.push(await upload(file));
+    }
+    setStatus("Editing...");
+    const body = JSON.stringify({
+      audio_ids: ids,
+      start: optionalNumber("start"),
+      end: optionalNumber("end"),
+      gain_db: Number($("gain").value || 0),
+      format: $("format").value,
+    });
+    const edited = await (await api("/api/edit", { method: "POST", body, headers: { "Content-Type": "application/json" } })).json();
+    const audio = await (await api("/api/audio/" + edited.audio_id)).blob();
+    const url = URL.createObjectURL(audio);
+    $("player").src = url;
+    $("player").hidden = false;
+    $("download").href = url;
+    $("download").download = "edited." + edited.format;
+    $("download").hidden = false;
+    saveKey();
+    setStatus("Done. " + edited.duration + " s.");
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
+    $("apply").disabled = $("files").files.length === 0;
+  }
+}
+
+$("files").addEventListener("change", showChosen);
+$("apply").addEventListener("click", apply);
+</script>
+</body>
+</html>
