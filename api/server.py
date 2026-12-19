@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from api import config, speech, transcription
+from api import config, editing, speech, transcription
 from api.auth import require_key
 from api.mcp import handle_rpc
 from api.rate_limit import RateLimitError
@@ -18,6 +18,21 @@ class SpeechRequest(BaseModel):
     text: str
     voice: str
     speed: float = 1.0
+
+
+class EditRequest(BaseModel):
+    audio_ids: list[str]
+    start: float | None = None
+    end: float | None = None
+    gain_db: float = 0.0
+    format: str = "wav"
+
+
+async def read_upload(request: Request):
+    # shortcut: chunked uploads skip this early size check, the validators still enforce the limit
+    if int(request.headers.get("content-length") or 0) > config.MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Audio file is too large")
+    return await request.body()
 
 
 @app.exception_handler(RateLimitError)
@@ -43,21 +58,37 @@ def create_speech(body: SpeechRequest):
         raise HTTPException(status_code=400, detail=str(error))
 
 
+@app.post("/api/audio", dependencies=protected)
+async def upload_audio(request: Request):
+    data = await read_upload(request)
+    try:
+        return await run_in_threadpool(editing.upload_audio, data)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
 @app.get("/api/audio/{audio_id}", dependencies=protected)
 def get_audio(audio_id: str):
     try:
         path = audio_store.path_for(config.AUDIO_DIR, audio_id)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Audio not found or expired")
-    return FileResponse(path, media_type="audio/wav", filename=f"{audio_id}.wav")
+    return FileResponse(path, media_type=audio_store.media_type(path), filename=path.name)
+
+
+@app.post("/api/edit", dependencies=protected)
+def edit_audio(body: EditRequest):
+    try:
+        return editing.edit_audio(body.audio_ids, body.start, body.end, body.gain_db, body.format)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 @app.post("/api/transcribe", dependencies=protected)
 async def transcribe(request: Request, language: str | None = None):
-    # shortcut: chunked uploads skip this early size check, transcribe_audio still enforces the limit
-    if int(request.headers.get("content-length") or 0) > config.MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Audio file is too large")
-    data = await request.body()
+    data = await read_upload(request)
     try:
         return await run_in_threadpool(transcription.transcribe_audio, data, language)
     except ValueError as error:

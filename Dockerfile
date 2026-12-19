@@ -1,6 +1,9 @@
 FROM python:3.11-slim
 WORKDIR /app
 
+# ffmpeg powers the audio editing tools.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 # Voices first: they rarely change, so this layer stays cached.
 ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/en_US-lessac-low.onnx /voices/
 ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/en_US-lessac-low.onnx.json /voices/
