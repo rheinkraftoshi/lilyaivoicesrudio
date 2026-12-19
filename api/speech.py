@@ -1,4 +1,4 @@
-from api import config
+from api import config, rate_limit
 from engine import audio_store, voices
 from engine.synthesize import synthesize
 
@@ -27,6 +27,7 @@ def create_speech(text, voice, speed=1.0):
         raise ValueError("speed must be a number")
     if not MIN_SPEED <= speed <= MAX_SPEED:
         raise ValueError(f"speed must be between {MIN_SPEED} and {MAX_SPEED}")
+    rate_limit.check()
     audio_store.delete_expired(config.AUDIO_DIR, config.AUDIO_TTL_SECONDS)
     audio_id = synthesize(text, voice, speed, config.VOICES_DIR, config.AUDIO_DIR)
     return {"audio_id": audio_id, "voice": voice}
