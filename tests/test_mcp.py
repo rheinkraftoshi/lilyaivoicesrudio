@@ -9,9 +9,17 @@ def rpc(method, params=None, request_id=1):
     return handle_rpc({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}})
 
 
-def test_tools_list_has_the_five_tools():
+def test_tools_list_has_the_seven_tools():
     names = {tool["name"] for tool in rpc("tools/list")["result"]["tools"]}
-    assert names == {"list_voices", "generate_speech", "get_audio_file", "transcribe_audio", "edit_audio"}
+    assert names == {
+        "list_voices",
+        "get_voice_details",
+        "preview_voice",
+        "generate_speech",
+        "get_audio_file",
+        "transcribe_audio",
+        "edit_audio",
+    }
 
 
 def test_notification_gets_no_reply():
@@ -39,4 +47,9 @@ def test_bad_audio_id_is_a_tool_error():
 
 def test_edit_without_clips_is_a_tool_error():
     reply = rpc("tools/call", {"name": "edit_audio", "arguments": {"audio_ids": []}})
+    assert reply["result"]["isError"] is True
+
+
+def test_unknown_voice_details_is_a_tool_error():
+    reply = rpc("tools/call", {"name": "get_voice_details", "arguments": {"voice": "piper:nope"}})
     assert reply["result"]["isError"] is True

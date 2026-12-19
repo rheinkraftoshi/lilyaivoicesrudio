@@ -8,8 +8,8 @@ from engine.voices import load_voice
 _synth_lock = threading.Lock()
 
 
-def synthesize(text, voice_id, speed, voices_dir, audio_dir):
-    voice = load_voice(voices_dir, voice_id)
+def synthesize(text, voice_id, speed, voices_dir, audio_dir, max_loaded):
+    voice = load_voice(voices_dir, voice_id, max_loaded)
     audio_id, path = audio_store.new_file(audio_dir)
     try:
         with _synth_lock, wave.open(str(path), "wb") as wav_file:

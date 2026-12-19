@@ -11,6 +11,7 @@ def _required(name):
 STUDIO_API_KEY = _required("STUDIO_API_KEY")
 VOICES_DIR = os.environ.get("VOICES_DIR", "/voices")
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "/tmp/audio")
+MAX_LOADED_VOICES = int(os.environ.get("MAX_LOADED_VOICES", "1"))
 MAX_TEXT_CHARS = int(os.environ.get("MAX_TEXT_CHARS", "2000"))
 AUDIO_TTL_SECONDS = int(os.environ.get("AUDIO_TTL_SECONDS", "3600"))
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "tiny")
