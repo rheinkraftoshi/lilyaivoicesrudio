@@ -13,7 +13,8 @@ def transcribe_audio(data, language=None):
         raise ValueError("audio is empty")
     if len(data) > config.MAX_UPLOAD_BYTES:
         raise ValueError(f"audio is larger than {config.MAX_UPLOAD_BYTES} bytes")
-    language = (language or "").strip().lower() or None
+    # An explicit language wins; otherwise the server default; otherwise Whisper detects it.
+    language = (language or "").strip().lower() or config.WHISPER_LANGUAGE or None
     if language and not _LANGUAGE_CODE.match(language):
         raise ValueError("language must be a short code such as 'en'")
     return transcribe.transcribe(
