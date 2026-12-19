@@ -7,3 +7,5 @@ services:
     envVars:
       - key: STUDIO_API_KEY
         generateValue: true
+      - key: WHISPER_LANGUAGE
+        value: en

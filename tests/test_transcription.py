@@ -28,6 +28,28 @@ def test_malformed_language_is_rejected():
         transcription.transcribe_audio(b"x", "english!")
 
 
+def test_default_language_applies_only_when_none_is_given(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(
+        transcription.transcribe, "transcribe", lambda audio, language, *rest: seen.update(language=language) or {}
+    )
+    monkeypatch.setattr(config, "WHISPER_LANGUAGE", "en")
+    transcription.transcribe_audio(b"x")
+    assert seen["language"] == "en"
+    transcription.transcribe_audio(b"x", "pt")
+    assert seen["language"] == "pt"
+
+
+def test_no_default_means_auto_detect(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(
+        transcription.transcribe, "transcribe", lambda audio, language, *rest: seen.update(language=language) or {}
+    )
+    monkeypatch.setattr(config, "WHISPER_LANGUAGE", "")
+    transcription.transcribe_audio(b"x")
+    assert seen["language"] is None
+
+
 def test_tool_needs_an_audio_source():
     assert call_transcribe_tool({})["isError"] is True
 
