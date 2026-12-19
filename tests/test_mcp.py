@@ -59,7 +59,6 @@ def test_unknown_voice_details_is_a_tool_error():
     assert call("get_voice_details", {"voice": "piper:nope"})["isError"] is True
 
 
-@pytest_mark_library_errors if False else (lambda f: f)
 def test_library_tools_reject_missing_or_unknown_ids():
     assert call("save_to_library", {})["isError"] is True
     assert call("get_library_item", {"item_id": "a" * 32})["isError"] is True
