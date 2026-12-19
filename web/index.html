@@ -9,6 +9,7 @@
   label, button { display: block; margin-top: 1rem; }
   textarea, input, select, button { width: 100%; font-size: 1rem; padding: .5rem; box-sizing: border-box; }
   #status { margin-top: 1rem; min-height: 1.5rem; }
+  #voiceInfo { margin-top: .5rem; color: #555; }
   audio { width: 100%; margin-top: 1rem; }
 </style>
 </head>
@@ -20,7 +21,10 @@
 <button id="connect">Connect</button>
 
 <label>Text <textarea id="text" rows="6" maxlength="2000"></textarea></label>
+<label>Language <select id="language"><option value="">All languages</option></select></label>
 <label>Voice <select id="voice"></select></label>
+<div id="voiceInfo"></div>
+<button id="preview" disabled>Preview voice</button>
 <label>Speed: <span id="speedValue">1.0</span>
   <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1">
 </label>
@@ -32,42 +36,79 @@
 
 <script src="studio-api.js"></script>
 <script>
+let allVoices = [];
+
+async function loadVoices() {
+  allVoices = await (await api("/api/voices")).json();
+}
+
+function showInfo() {
+  const voice = allVoices.find((v) => v.id === $("voice").value);
+  $("voiceInfo").textContent = voice
+    ? [voice.language_name || voice.language, voice.sample_rate ? voice.sample_rate / 1000 + " kHz" : "", voice.size_mb + " MB", voice.loaded ? "in memory" : "not loaded"].filter(Boolean).join(" | ")
+    : "";
+}
+
+function showVoices() {
+  const language = $("language").value;
+  const shown = allVoices.filter((v) => !language || v.language === language);
+  $("voice").replaceChildren(...shown.map((v) => new Option(v.name + " (" + v.language + ", " + v.quality + ")", v.id)));
+  showInfo();
+}
+
 async function connect() {
   setStatus("Connecting...");
   try {
-    const voices = await (await api("/api/voices")).json();
-    $("voice").replaceChildren(...voices.map((v) => new Option(v.name + " (" + v.language + ", " + v.quality + ")", v.id)));
+    await loadVoices();
+    const languages = [...new Set(allVoices.map((v) => v.language))].sort();
+    $("language").replaceChildren(new Option("All languages", ""), ...languages.map((l) => new Option(l, l)));
+    showVoices();
     saveKey();
-    $("generate").disabled = voices.length === 0;
-    setStatus(voices.length ? "Connected." : "No voices installed.");
+    $("generate").disabled = $("preview").disabled = allVoices.length === 0;
+    setStatus(allVoices.length ? "Connected." : "No voices installed.");
   } catch (error) {
     setStatus(error.message);
   }
 }
 
-async function generate() {
-  $("generate").disabled = true;
-  setStatus("Generating... the first request after a pause can take a minute.");
+async function play(audioId) {
+  const audio = await (await api("/api/audio/" + audioId)).blob();
+  const url = URL.createObjectURL(audio);
+  $("player").src = url;
+  $("player").hidden = false;
+  $("download").href = url;
+  $("download").hidden = false;
+  await loadVoices();
+  showInfo();
+}
+
+// Runs one request that ends with a playable clip, keeping the buttons off while it works.
+async function run(message, request) {
+  $("generate").disabled = $("preview").disabled = true;
+  setStatus(message);
   try {
-    const body = JSON.stringify({ text: $("text").value, voice: $("voice").value, speed: Number($("speed").value) });
-    const created = await (await api("/api/speech", { method: "POST", body, headers: { "Content-Type": "application/json" } })).json();
-    const audio = await (await api("/api/audio/" + created.audio_id)).blob();
-    const url = URL.createObjectURL(audio);
-    $("player").src = url;
-    $("player").hidden = false;
-    $("download").href = url;
-    $("download").hidden = false;
+    await play((await (await request()).json()).audio_id);
     setStatus("Done.");
   } catch (error) {
     setStatus(error.message);
   } finally {
-    $("generate").disabled = false;
+    $("generate").disabled = $("preview").disabled = false;
   }
 }
 
+const postJson = (path, payload) => api(path, { method: "POST", body: JSON.stringify(payload), headers: { "Content-Type": "application/json" } });
+
+const generate = () => run("Generating... the first request after a pause can take a minute.", () =>
+  postJson("/api/speech", { text: $("text").value, voice: $("voice").value, speed: Number($("speed").value) }));
+
+const preview = () => run("Loading the voice...", () => postJson("/api/voices/preview", { voice: $("voice").value }));
+
 $("speed").addEventListener("input", () => { $("speedValue").textContent = Number($("speed").value).toFixed(1); });
+$("language").addEventListener("change", showVoices);
+$("voice").addEventListener("change", showInfo);
 $("connect").addEventListener("click", connect);
 $("generate").addEventListener("click", generate);
+$("preview").addEventListener("click", preview);
 </script>
 </body>
 </html>

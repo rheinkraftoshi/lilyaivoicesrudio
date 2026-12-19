@@ -10,6 +10,11 @@ ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low
 ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/low/en_US-ryan-low.onnx /voices/
 ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/low/en_US-ryan-low.onnx.json /voices/
 
+# Extra voices, space separated ids. A voice that cannot be downloaded is skipped with a warning.
+ARG EXTRA_VOICES="en_US-amy-low en_GB-alan-low"
+COPY scripts scripts
+RUN python scripts/install-voices.py /voices ${EXTRA_VOICES}
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
