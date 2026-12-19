@@ -9,3 +9,9 @@ services:
         generateValue: true
       - key: WHISPER_LANGUAGE
         value: en
+    # A persistent disk keeps the library across restarts, but Render only offers disks on paid plans.
+    # To use one: change plan above to a paid plan and uncomment these lines.
+    # disk:
+    #   name: library
+    #   mountPath: /data
+    #   sizeGB: 1

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lily Voice Studio - Library</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 1rem auto; padding: 0 1rem; }
+  label, button { display: block; margin-top: 1rem; }
+  input, button { width: 100%; font-size: 1rem; padding: .5rem; box-sizing: border-box; }
+  #status { margin-top: 1rem; min-height: 1.5rem; }
+  #items { padding-left: 0; list-style: none; }
+  #items li { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #ccc; }
+  #items button { display: inline-block; width: auto; margin: .5rem .5rem 0 0; }
+  audio { width: 100%; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Library</h1>
+<p><a href="/">Text to speech</a> | <a href="/transcribe.html">Speech to text</a> | <a href="/edit.html">Edit audio</a></p>
+
+<label>Access key <input id="key" type="password" autocomplete="off"></label>
+<label>Search (title, notes, tags, spoken text) <input id="query" autocomplete="off"></label>
+<button id="load">Load library</button>
+
+<div id="status" role="status"></div>
+<audio id="player" controls hidden></audio>
+<ul id="items"></ul>
+
+<script src="studio-api.js"></script>
+<script>
+const fetchBlob = async (item) => (await api("/api/library/" + item.id + "/audio")).blob();
+
+async function load() {
+  setStatus("Loading...");
+  try {
+    const query = $("query").value.trim();
+    const items = await (await api("/api/library" + (query ? "?query=" + encodeURIComponent(query) : ""))).json();
+    $("items").replaceChildren(...items.map(renderItem));
+    saveKey();
+    setStatus(items.length ? items.length + " item(s)." : "Nothing found.");
+  } catch (error) {
+    setStatus(error.message);
+  }
+}
+
+// Runs an action on one item and reports any failure in the status line.
+const guarded = (action) => async () => {
+  try {
+    await action();
+  } catch (error) {
+    setStatus(error.message);
+  }
+};
+
+function button(label, action) {
+  const element = document.createElement("button");
+  element.textContent = label;
+  element.addEventListener("click", guarded(action));
+  return element;
+}
+
+function renderItem(item) {
+  const row = document.createElement("li");
+  const title = document.createElement("strong");
+  title.textContent = item.title;
+  const details = document.createElement("div");
+  details.textContent = [item.duration == null ? "" : item.duration + " s", item.format, item.voice, (item.tags || []).join(", "), item.created_at].filter(Boolean).join(" | ");
+  row.append(
+    title,
+    details,
+    button("Play", async () => {
+      $("player").src = URL.createObjectURL(await fetchBlob(item));
+      $("player").hidden = false;
+      setStatus("Ready to play: " + item.title);
+    }),
+    button("Download", async () => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await fetchBlob(item));
+      link.download = item.title + "." + item.format;
+      link.click();
+    }),
+    button("Copy link", async () => {
+      const body = JSON.stringify({ id: item.id });
+      const manifest = await (await api("/api/library/export", { method: "POST", body, headers: { "Content-Type": "application/json" } })).json();
+      if (!manifest.download_url) {
+        setStatus(manifest.note);
+        return;
+      }
+      await navigator.clipboard.writeText(manifest.download_url);
+      setStatus("Link copied. It stops working at " + manifest.expires_at + ".");
+    }),
+    button("Delete", async () => {
+      if (!confirm("Delete " + item.title + "?")) return;
+      await api("/api/library/" + item.id, { method: "DELETE" });
+      await load();
+    }),
+  );
+  return row;
+}
+
+$("load").addEventListener("click", load);
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@
 </head>
 <body>
 <h1>Lily Voice Studio</h1>
-<p><a href="/transcribe.html">Speech to text</a> | <a href="/edit.html">Edit audio</a></p>
+<p><a href="/transcribe.html">Speech to text</a> | <a href="/edit.html">Edit audio</a> | <a href="/library.html">Library</a></p>
 
 <label>Access key <input id="key" type="password" autocomplete="off"></label>
 <button id="connect">Connect</button>
@@ -33,10 +33,15 @@
 <div id="status" role="status"></div>
 <audio id="player" controls hidden></audio>
 <a id="download" hidden download="speech.wav">Download WAV</a>
+<div id="saveBox" hidden>
+  <label>Title (optional) <input id="title" maxlength="120" autocomplete="off"></label>
+  <button id="save">Save to library</button>
+</div>
 
 <script src="studio-api.js"></script>
 <script>
 let allVoices = [];
+let lastAudioId = null;
 
 async function loadVoices() {
   allVoices = await (await api("/api/voices")).json();
@@ -78,6 +83,8 @@ async function play(audioId) {
   $("player").hidden = false;
   $("download").href = url;
   $("download").hidden = false;
+  lastAudioId = audioId;
+  $("saveBox").hidden = false;
   await loadVoices();
   showInfo();
 }
@@ -103,12 +110,25 @@ const generate = () => run("Generating... the first request after a pause can ta
 
 const preview = () => run("Loading the voice...", () => postJson("/api/voices/preview", { voice: $("voice").value }));
 
+async function saveToLibrary() {
+  $("save").disabled = true;
+  try {
+    const saved = await (await postJson("/api/library", { audio_id: lastAudioId, title: $("title").value })).json();
+    setStatus("Saved to the library: " + saved.title + (saved.warning ? " | " + saved.warning : ""));
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
+    $("save").disabled = false;
+  }
+}
+
 $("speed").addEventListener("input", () => { $("speedValue").textContent = Number($("speed").value).toFixed(1); });
 $("language").addEventListener("change", showVoices);
 $("voice").addEventListener("change", showInfo);
 $("connect").addEventListener("click", connect);
 $("generate").addEventListener("click", generate);
 $("preview").addEventListener("click", preview);
+$("save").addEventListener("click", saveToLibrary);
 </script>
 </body>
 </html>
