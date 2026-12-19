@@ -2,7 +2,7 @@
 import base64
 import json
 
-from api import config, speech, transcription
+from api import config, rate_limit, speech, transcription
 from engine import audio_store
 
 PROTOCOL_VERSION = "2025-03-26"
@@ -84,7 +84,7 @@ def _tool_result(params):
     try:
         data = _call_tool(name, params.get("arguments") or {})
         return {"content": [{"type": "text", "text": json.dumps(data)}]}
-    except (ValueError, FileNotFoundError) as error:
+    except (ValueError, FileNotFoundError, rate_limit.RateLimitError) as error:
         return {"content": [{"type": "text", "text": str(error)}], "isError": True}
 
 

@@ -1,12 +1,13 @@
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from api import config, speech, transcription
 from api.auth import require_key
 from api.mcp import handle_rpc
+from api.rate_limit import RateLimitError
 from engine import audio_store
 
 app = FastAPI()
@@ -17,6 +18,11 @@ class SpeechRequest(BaseModel):
     text: str
     voice: str
     speed: float = 1.0
+
+
+@app.exception_handler(RateLimitError)
+def rate_limited(request: Request, error: RateLimitError):
+    return JSONResponse(status_code=429, content={"detail": str(error)})
 
 
 @app.get("/health")

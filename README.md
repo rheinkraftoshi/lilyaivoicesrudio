@@ -2,7 +2,7 @@
 
 Lily Voice Studio: text-to-speech with Piper and speech-to-text with Whisper, usable from web pages and from LilyAI over MCP.
 
-Built so far: TTS (phase 1) and STT with microphone recording (phase 2). Audio editing, the voice library and extra engines are not built yet (see `plan.md`).
+Built so far: TTS (phase 1), STT with microphone recording (phase 2) and rate limiting. Audio editing, the voice library and extra engines are not built yet (see `plan.md`).
 
 ## Codebase map
 
@@ -11,9 +11,10 @@ Built so far: TTS (phase 1) and STT with microphone recording (phase 2). Audio e
 | `web/index.html` | Text-to-speech page: key, text, voice, speed, player, download |
 | `web/transcribe.html` | Speech-to-text page: upload or record, language, timestamped transcript, download |
 | `web/studio-api.js` | Shared by both pages: element lookup, access key, authenticated fetch |
-| `api/server.py` | HTTP routes: `/health`, `/api/voices`, `/api/speech`, `/api/audio/{id}`, `/api/transcribe`, `/mcp`, static pages |
+| `api/server.py` | HTTP routes: `/health`, `/api/voices`, `/api/speech`, `/api/audio/{id}`, `/api/transcribe`, `/mcp`, static pages; maps rate-limit errors to 429 |
 | `api/auth.py` | Bearer-key check shared by every protected route |
 | `api/config.py` | Environment variables, validated at startup |
+| `api/rate_limit.py` | Sliding one-minute window shared by speech and transcription requests |
 | `api/speech.py` | TTS request validation and voice listing, shared by REST and MCP |
 | `api/transcription.py` | STT upload validation, shared by REST and MCP |
 | `api/mcp.py` | MCP JSON-RPC handler: `list_voices`, `generate_speech`, `get_audio_file`, `transcribe_audio` |
@@ -55,4 +56,4 @@ See `.env.example`. `STUDIO_API_KEY` is the only required variable.
 - `get_audio_file` returns the WAV as base64, which is large for long texts.
 - Transcription accepts files up to 5 MB and 120 seconds by default; a long file on a free instance can be slow.
 - Piper and Whisper both stay in RAM once used; the free plan's memory may not hold both comfortably.
-- No rate limiting yet; the shared key and the size limits are the only protection.
+- Speech and transcription requests share one limit of 20 per minute in total (`RATE_LIMIT_PER_MINUTE`). It is counted in memory, so it resets on restart and is not per user. Listing voices and fetching audio are not limited.

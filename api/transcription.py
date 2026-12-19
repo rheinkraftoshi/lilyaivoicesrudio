@@ -1,7 +1,7 @@
 import io
 import re
 
-from api import config
+from api import config, rate_limit
 from engine import transcribe
 
 _LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}$")
@@ -17,6 +17,7 @@ def transcribe_audio(data, language=None):
     language = (language or "").strip().lower() or config.WHISPER_LANGUAGE or None
     if language and not _LANGUAGE_CODE.match(language):
         raise ValueError("language must be a short code such as 'en'")
+    rate_limit.check()
     return transcribe.transcribe(
         io.BytesIO(data), language, config.WHISPER_MODEL, config.WHISPER_DIR, config.MAX_AUDIO_SECONDS
     )
