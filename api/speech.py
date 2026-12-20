@@ -40,7 +40,9 @@ def create_speech(text, voice, speed=1.0):
     rate_limit.check()
     audio_store.delete_expired(config.AUDIO_DIR, config.AUDIO_TTL_SECONDS)
     audio_id = provider.synthesize(text, voice_id, speed)
-    return {"audio_id": audio_id, "voice": f"{provider.name}:{voice_id}"}
+    full_id = f"{provider.name}:{voice_id}"
+    audio_store.write_meta(config.AUDIO_DIR, audio_id, {"source": "speech", "voice": full_id, "speed": speed, "text": text})
+    return {"audio_id": audio_id, "voice": full_id}
 
 
 def preview_voice(voice):

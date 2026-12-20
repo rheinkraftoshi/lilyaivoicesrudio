@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from api import config, editing, providers, speech, transcription
+from api import config, editing, library_routes, providers, speech, transcription
 from api.auth import require_key
 from api.mcp import handle_rpc
 from api.rate_limit import RateLimitError
@@ -119,6 +119,8 @@ def mcp(message: dict = Body(...)):
         return Response(status_code=202)
     return reply
 
+
+app.include_router(library_routes.router)
 
 # Mounted last so it never shadows the routes above.
 app.mount("/", StaticFiles(directory="web", html=True), name="web")

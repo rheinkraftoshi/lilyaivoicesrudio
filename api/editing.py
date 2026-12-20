@@ -63,4 +63,6 @@ def edit_audio(audio_ids, start=None, end=None, gain_db=0, fmt="wav"):
     except ValueError:
         output.unlink(missing_ok=True)
         raise ValueError("The selected range contains no audio")
+    meta = {"source": "edit", "inputs": audio_ids, "start": start, "end": end, "gain_db": gain_db, "format": fmt}
+    audio_store.write_meta(config.AUDIO_DIR, audio_id, meta)
     return {"audio_id": audio_id, "format": fmt, "duration": duration}

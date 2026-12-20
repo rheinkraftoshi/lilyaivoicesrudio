@@ -1,3 +1,4 @@
+import json
 import re
 import time
 import uuid
@@ -18,12 +19,28 @@ def path_for(audio_dir, audio_id):
     if not _AUDIO_ID.match(audio_id):
         raise FileNotFoundError("Audio not found or expired")
     for path in Path(audio_dir).glob(f"{audio_id}.*"):
-        return path
+        if path.suffix != ".json":  # the .json file is the provenance note, not audio
+            return path
     raise FileNotFoundError("Audio not found or expired")
 
 
 def media_type(path):
     return _MEDIA_TYPES.get(path.suffix, "application/octet-stream")
+
+
+def write_meta(audio_dir, audio_id, meta):
+    """Remember where a piece of audio came from, so saving it to the library keeps that."""
+    Path(audio_dir).mkdir(parents=True, exist_ok=True)
+    (Path(audio_dir) / f"{audio_id}.json").write_text(json.dumps(meta))
+
+
+def read_meta(audio_dir, audio_id):
+    """Where the audio came from, or {} when that is not known (the note is optional)."""
+    try:
+        meta = json.loads((Path(audio_dir) / f"{audio_id}.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
 
 
 def delete_expired(audio_dir, ttl_seconds):
