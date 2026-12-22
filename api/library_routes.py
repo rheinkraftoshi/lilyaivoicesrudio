@@ -18,6 +18,12 @@ class SaveRequest(BaseModel):
     notes: str | None = None
 
 
+class UpdateRequest(BaseModel):
+    title: str | None = None
+    tags: list[str] | None = None
+    notes: str | None = None
+
+
 class ExportRequest(BaseModel):
     id: str
     inline_base64: bool = False
@@ -55,6 +61,11 @@ def export_audio(body: ExportRequest):
 @router.get("/api/library/{item_id}", dependencies=protected)
 def get_library_item(item_id: str):
     return call(library.get_item, item_id)
+
+
+@router.patch("/api/library/{item_id}", dependencies=protected)
+def update_library_item(item_id: str, body: UpdateRequest):
+    return call(library.update_item, item_id, body.title, body.tags, body.notes)
 
 
 @router.get("/api/library/{item_id}/audio", dependencies=protected)

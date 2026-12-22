@@ -29,6 +29,17 @@ def _record_path(library_dir, item_id):
     return Path(library_dir) / f"{item_id}.json"
 
 
+def _write_record(directory, record):
+    path = Path(directory) / f"{record['id']}.json"
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(json.dumps(record))
+        os.replace(temporary, path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def count(library_dir):
     return sum(1 for _ in Path(library_dir).glob("*.json"))
 
@@ -48,13 +59,10 @@ def add(library_dir, source_path, meta):
         "sha256": sha256_of(audio),
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    temporary = directory / f"{item_id}.json.tmp"
     try:
-        temporary.write_text(json.dumps(record))
-        os.replace(temporary, directory / f"{item_id}.json")
+        _write_record(directory, record)
     except OSError:
         audio.unlink(missing_ok=True)
-        temporary.unlink(missing_ok=True)
         raise
     return record
 
@@ -75,6 +83,14 @@ def get(library_dir, item_id):
     if not audio.is_file():
         raise FileNotFoundError("Library item not found")
     return record, audio
+
+
+def update(library_dir, item_id, changes):
+    """Change fields of an item's record and write it back. Returns the new record."""
+    record, _ = get(library_dir, item_id)
+    record = {**record, **changes}
+    _write_record(library_dir, record)
+    return record
 
 
 def list_items(library_dir):

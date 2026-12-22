@@ -67,6 +67,10 @@ def _slug(title):
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60] or "audio"
 
 
+def storage_info():
+    return {"items": store.count(config.LIBRARY_DIR), "max_items": config.MAX_LIBRARY_ITEMS, "persistent": _persistent()}
+
+
 def save_item(audio_id, title=None, tags=None, notes=None):
     """Copy generated or edited audio from the temporary store into the library."""
     path = audio_store.path_for(config.AUDIO_DIR, _require_id(audio_id, "audio_id"))
@@ -111,6 +115,23 @@ def _searchable(record):
 def get_item(item_id):
     record, _ = store.get(config.LIBRARY_DIR, _require_id(item_id, "item_id"))
     return record
+
+
+def update_item(item_id, title=None, tags=None, notes=None):
+    """Change an item's title, tags or notes. A field left as None stays as it is."""
+    _require_id(item_id, "item_id")
+    changes = {}
+    if title is not None:
+        if not str(title).strip():
+            raise ValueError("title cannot be empty")
+        changes["title"] = _clean_title(title, {})
+    if tags is not None:
+        changes["tags"] = _clean_tags(tags)
+    if notes is not None:
+        changes["notes"] = _clean_notes(notes)
+    if not changes:
+        raise ValueError("nothing to change: give a title, tags or notes")
+    return store.update(config.LIBRARY_DIR, item_id, changes)
 
 
 def delete_item(item_id):

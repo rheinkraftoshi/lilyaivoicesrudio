@@ -1,6 +1,6 @@
 import math
 
-from api import config, rate_limit
+from api import config, library, rate_limit
 from engine import audio_edit, audio_store
 
 FORMATS = ("wav", "mp3", "ogg")
@@ -35,7 +35,7 @@ def upload_audio(data):
 
 
 def edit_audio(audio_ids, start=None, end=None, gain_db=0, fmt="wav"):
-    """Join the clips in order, trim the joined audio, change its volume, encode as fmt."""
+    """Join the clips in order (temporary audio ids or library item ids), trim, change volume, encode as fmt."""
     if not isinstance(audio_ids, list) or not audio_ids or not all(isinstance(i, str) for i in audio_ids):
         raise ValueError("audio_ids must be a non-empty list of ids")
     if len(audio_ids) > config.MAX_EDIT_INPUTS:
@@ -52,7 +52,7 @@ def edit_audio(audio_ids, start=None, end=None, gain_db=0, fmt="wav"):
     if abs(gain_db) > MAX_GAIN_DB:
         raise ValueError(f"gain_db must be between -{MAX_GAIN_DB} and {MAX_GAIN_DB}")
     audio_store.delete_expired(config.AUDIO_DIR, config.AUDIO_TTL_SECONDS)
-    paths = [audio_store.path_for(config.AUDIO_DIR, audio_id) for audio_id in audio_ids]
+    paths = [library.locate(audio_id)[0] for audio_id in audio_ids]
     rate_limit.check()
     if sum(audio_edit.probe_duration(path) for path in paths) > config.MAX_EDIT_SECONDS:
         raise ValueError(f"the clips together are longer than {config.MAX_EDIT_SECONDS} seconds")
