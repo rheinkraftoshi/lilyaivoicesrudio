@@ -12,6 +12,7 @@ def _tool(name, description, properties=None, required=(), **extra):
 _TEXT = {"type": "string"}
 _VOICE = {"type": "string", "description": "Voice id from list_voices, such as piper:en_US-lessac-low"}
 _ITEM = {"type": "string", "description": "Library item id"}
+_TAGS = {"type": "array", "items": _TEXT}
 
 TOOLS = [
     _tool(
@@ -58,9 +59,9 @@ TOOLS = [
     _tool(
         "edit_audio",
         (
-            "Join, trim, change the volume of and convert stored audio. The clips in audio_ids are joined "
-            "in order, then start and end (seconds) cut the joined audio, then gain_db changes the volume. "
-            "Returns a new audio_id; the originals are kept."
+            "Join, trim, change the volume of and convert audio. The clips in audio_ids (temporary audio ids or "
+            "library item ids) are joined in order, then start and end (seconds) cut the joined audio, then "
+            "gain_db changes the volume. Returns a new audio_id; the originals are kept."
         ),
         {
             "audio_ids": {"type": "array", "items": _TEXT, "minItems": 1},
@@ -78,7 +79,7 @@ TOOLS = [
             "Keeps the text and voice it was made from. Returns the library item; a warning says when "
             "the server has no persistent disk, in which case export the audio to keep it."
         ),
-        {"audio_id": _TEXT, "title": _TEXT, "tags": {"type": "array", "items": _TEXT}, "notes": _TEXT},
+        {"audio_id": _TEXT, "title": _TEXT, "tags": _TAGS, "notes": _TEXT},
         ["audio_id"],
     ),
     _tool(
@@ -87,6 +88,12 @@ TOOLS = [
         {"query": _TEXT, "tag": _TEXT, "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
     ),
     _tool("get_library_item", "Full details of one library item, including the text it was made from.", {"item_id": _ITEM}, ["item_id"]),
+    _tool(
+        "update_library_item",
+        "Change the title, tags or notes of a library item. Fields you leave out stay as they are; tags replace the old list.",
+        {"item_id": _ITEM, "title": _TEXT, "tags": _TAGS, "notes": _TEXT},
+        ["item_id"],
+    ),
     _tool(
         "delete_library_item",
         "Permanently delete one library item and its audio.",

@@ -30,3 +30,8 @@ def all_voices():
 
 def health():
     return [{"name": name, **provider.health()} for name, provider in _providers.items()]
+
+
+def can_clone():
+    """True when a provider can make a new voice from a sample. None can yet."""
+    return any(hasattr(provider, "clone") for provider in _providers.values())

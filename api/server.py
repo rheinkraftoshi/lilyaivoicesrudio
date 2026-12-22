@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from api import config, editing, library_routes, providers, speech, transcription
+from api import config, editing, library_routes, providers, server_status, speech, transcription
 from api.auth import require_key
 from api.mcp import handle_rpc
 from api.rate_limit import RateLimitError
@@ -39,6 +39,15 @@ async def read_upload(request: Request):
     return await request.body()
 
 
+@app.middleware("http")
+async def revalidate_pages(request: Request, call_next):
+    response = await call_next(request)
+    # Pages and scripts change with every deploy, so make browsers re-check them instead of reusing old copies.
+    if not request.url.path.startswith(("/api/", "/download/", "/mcp")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @app.exception_handler(RateLimitError)
 def rate_limited(request: Request, error: RateLimitError):
     return JSONResponse(status_code=429, content={"detail": str(error)})
@@ -47,6 +56,11 @@ def rate_limited(request: Request, error: RateLimitError):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/status", dependencies=protected)
+def status():
+    return server_status.get_status()
 
 
 @app.get("/api/providers", dependencies=protected)

@@ -38,6 +38,8 @@ def _call_tool(name, args):
         return library.list_items(args.get("query"), args.get("tag"), args.get("limit", 50))
     if name == "get_library_item":
         return library.get_item(args.get("item_id"))
+    if name == "update_library_item":
+        return library.update_item(args.get("item_id"), args.get("title"), args.get("tags"), args.get("notes"))
     if name == "delete_library_item":
         return library.delete_item(args.get("item_id"))
     if name == "export_audio":
@@ -71,7 +73,7 @@ def handle_rpc(message):
         result = {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "lily-voice-studio", "version": "0.5.0"},
+            "serverInfo": {"name": "lily-voice-studio", "version": "0.6.0"},
         }
     elif method == "ping":
         result = {}
