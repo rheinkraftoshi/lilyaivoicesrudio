@@ -11,7 +11,7 @@ from api import config, downloads, library, providers, rate_limit, speech  # noq
 from engine import audio_edit, audio_store  # noqa: E402
 
 DATA = b"RIFFfake-audio"
-SPEECH = {"source": "speech", "voice": "piper:en_US-amy-low", "text": "Hello world"}
+SPEECH = {"source": "speech", "voice": "kokoro:jf_alpha", "text": "Hello world"}
 
 
 @pytest.fixture(autouse=True)

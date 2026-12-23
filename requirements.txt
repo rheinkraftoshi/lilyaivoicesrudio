@@ -1,6 +1,14 @@
 fastapi==0.115.6
 uvicorn==0.34.0
-piper-tts==1.2.0
+kokoro-onnx==0.6.1
+onnxruntime==1.20.1
+# Japanese G2P for Kokoro: these wheels avoid a source-built pyopenjtalk and a 1 GB unidic download.
+misaki==0.9.4
+pyopenjtalk-plus==0.4.1.post11
+fugashi==1.5.2
+unidic-lite==1.0.8
+jaconv==0.5.0
+mojimoji==0.0.13
 faster-whisper==1.1.0
 requests==2.32.3
-numpy<2
+numpy==2.2.6

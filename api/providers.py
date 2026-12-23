@@ -1,11 +1,11 @@
 """Registry of text-to-speech providers. A voice is addressed as "provider:voice"."""
 from api import config
-from engine.providers.piper import PiperProvider
+from engine.providers.kokoro import KokoroProvider
 
-DEFAULT_PROVIDER = "piper"
+DEFAULT_PROVIDER = "kokoro"
 
 _providers = {
-    "piper": PiperProvider(config.VOICES_DIR, config.AUDIO_DIR, config.MAX_LOADED_VOICES),
+    "kokoro": KokoroProvider(config.KOKORO_DIR, config.AUDIO_DIR),
 }
 
 

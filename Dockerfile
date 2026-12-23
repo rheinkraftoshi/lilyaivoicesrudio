@@ -4,16 +4,9 @@ WORKDIR /app
 # ffmpeg powers the audio editing tools.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 
-# Voices first: they rarely change, so this layer stays cached.
-ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/en_US-lessac-low.onnx /voices/
-ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/en_US-lessac-low.onnx.json /voices/
-ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/low/en_US-ryan-low.onnx /voices/
-ADD https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/low/en_US-ryan-low.onnx.json /voices/
-
-# Extra voices, space separated ids. A voice that cannot be downloaded is skipped with a warning.
-ARG EXTRA_VOICES="en_US-amy-low en_GB-alan-low"
-COPY scripts scripts
-RUN python scripts/install-voices.py /voices ${EXTRA_VOICES}
+# Kokoro model files first: they rarely change, so this layer stays cached.
+ADD https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.int8.onnx /models/kokoro/
+ADD https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin /models/kokoro/
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

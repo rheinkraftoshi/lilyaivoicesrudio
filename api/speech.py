@@ -3,6 +3,7 @@ from engine import audio_store
 
 MIN_SPEED = 0.5
 MAX_SPEED = 2.0
+PREVIEW_TEXT = "こんにちは。これは音声のテストです。"
 
 
 def list_voices(language=None):
@@ -46,6 +47,6 @@ def create_speech(text, voice, speed=1.0):
 
 
 def preview_voice(voice):
-    """A short fixed sentence in the given voice. The sentence is English whatever the voice's language."""
+    """A short fixed Japanese sentence in the given voice."""
     details = get_voice(voice)
-    return create_speech(f"Hello, this is the {details['name'].replace('_', ' ')} voice.", details["id"])
+    return create_speech(PREVIEW_TEXT, details["id"])

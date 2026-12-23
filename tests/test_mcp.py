@@ -56,7 +56,7 @@ def test_edit_without_clips_is_a_tool_error():
 
 
 def test_unknown_voice_details_is_a_tool_error():
-    assert call("get_voice_details", {"voice": "piper:nope"})["isError"] is True
+    assert call("get_voice_details", {"voice": "kokoro:nope"})["isError"] is True
 
 
 def test_library_tools_reject_missing_or_unknown_ids():

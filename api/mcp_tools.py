@@ -10,14 +10,14 @@ def _tool(name, description, properties=None, required=(), **extra):
 
 
 _TEXT = {"type": "string"}
-_VOICE = {"type": "string", "description": "Voice id from list_voices, such as piper:en_US-lessac-low"}
+_VOICE = {"type": "string", "description": "Voice id from list_voices, such as kokoro:jf_alpha"}
 _ITEM = {"type": "string", "description": "Library item id"}
 
 TOOLS = [
     _tool(
         "list_voices",
         "List the available text-to-speech voices with their language, quality and size.",
-        {"language": {"type": "string", "description": "Optional language code prefix such as en or en_GB"}},
+        {"language": {"type": "string", "description": "Optional language code prefix such as ja"}},
     ),
     _tool(
         "get_voice_details",
@@ -27,7 +27,7 @@ TOOLS = [
     ),
     _tool(
         "preview_voice",
-        "Say a short fixed English sentence in a voice. Returns an audio_id.",
+        "Say a short fixed Japanese sentence in a voice. Returns an audio_id.",
         {"voice": _VOICE},
         ["voice"],
     ),

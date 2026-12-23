@@ -1,73 +1,71 @@
-import json
 import os
-import sys
-import types
 
 os.environ.setdefault("STUDIO_API_KEY", "test-key")
 
 import pytest  # noqa: E402
 
 from api import providers, rate_limit, speech  # noqa: E402
-from engine import voices  # noqa: E402
-from engine.providers.piper import PiperProvider  # noqa: E402
-
-CONFIG = {
-    "audio": {"sample_rate": 22050, "quality": "medium"},
-    "language": {"code": "en_GB", "name_english": "English"},
-    "num_speakers": 1,
-}
-
-
-def write_voice(directory, voice_id, config=None, raw=None):
-    (directory / f"{voice_id}.onnx").write_bytes(b"x" * 2000)
-    if config is not None:
-        raw = json.dumps(config)
-    if raw is not None:
-        (directory / f"{voice_id}.onnx.json").write_text(raw)
+from engine import kokoro_engine  # noqa: E402
+from engine.providers.kokoro import KokoroProvider  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def clean_state():
-    voices._loaded.clear()
+    kokoro_engine._kokoro = None
+    kokoro_engine._japanese_g2p = None
     rate_limit._hits.clear()
 
 
-def test_details_come_from_the_voice_config(tmp_path):
-    write_voice(tmp_path, "en_GB-alan-low", CONFIG)
-    details = voices.voice_details(tmp_path, "en_GB-alan-low")
-    assert details["language"] == "en_GB" and details["language_name"] == "English"
-    assert details["quality"] == "medium" and details["sample_rate"] == 22050
-    assert details["name"] == "alan" and details["size_mb"] == 0.0 and details["loaded"] is False
+def write_model_files(directory):
+    (directory / kokoro_engine.MODEL_FILENAME).write_bytes(b"x" * 2000)
+    (directory / kokoro_engine.VOICES_FILENAME).write_bytes(b"x")
 
 
-@pytest.mark.parametrize("raw", [None, "not json", "[1, 2]"])
-def test_details_fall_back_to_the_file_name(tmp_path, raw):
-    write_voice(tmp_path, "de_DE-thorsten-low", raw=raw)
-    details = voices.voice_details(tmp_path, "de_DE-thorsten-low")
-    assert (details["language"], details["name"], details["quality"]) == ("de_DE", "thorsten", "low")
-    assert details["sample_rate"] is None
+def test_voices_describe_the_japanese_kokoro_voices(tmp_path):
+    write_model_files(tmp_path)
+    provider = KokoroProvider(tmp_path, tmp_path / "audio")
+    voices = provider.voices()
+    assert [voice["id"] for voice in voices] == [
+        "jf_alpha",
+        "jf_gongitsune",
+        "jf_nezumi",
+        "jf_tebukuro",
+        "jm_kumo",
+    ]
+    alpha = voices[0]
+    assert alpha["name"] == "alpha" and alpha["gender"] == "female"
+    assert alpha["language"] == "ja_JP" and alpha["language_name"] == "Japanese"
+    assert alpha["quality"] == "82m" and alpha["sample_rate"] == 24000
+    assert alpha["size_mb"] == 0.0 and alpha["loaded"] is False
 
 
-def test_health_reports_missing_package_and_missing_voices(tmp_path, monkeypatch):
-    provider = PiperProvider(tmp_path, tmp_path, 1)
+def test_health_reports_missing_package_and_missing_model_files(tmp_path, monkeypatch):
+    provider = KokoroProvider(tmp_path, tmp_path / "audio")
     monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
-    assert provider.health()["ok"] is False
+    health = provider.health()
+    assert health["ok"] is False and "not installed" in health["detail"]
     monkeypatch.setattr("importlib.util.find_spec", lambda name: object())
-    assert provider.health() == {"ok": False, "detail": "no voice models found", "voices": 0}
-    write_voice(tmp_path, "en_US-amy-low", CONFIG)
-    assert provider.health() == {"ok": True, "detail": "ready", "voices": 1}
+    assert provider.health() == {"ok": False, "detail": "Kokoro model files are missing", "voices": 5}
+    write_model_files(tmp_path)
+    assert provider.health() == {"ok": True, "detail": "ready", "voices": 5}
 
 
 def test_bare_and_prefixed_voice_ids_resolve():
-    provider, voice_id = providers.resolve("en_US-amy-low")
-    assert (provider.name, voice_id) == ("piper", "en_US-amy-low")
-    provider, voice_id = providers.resolve("piper:en_US-amy-low")
-    assert (provider.name, voice_id) == ("piper", "en_US-amy-low")
+    provider, voice_id = providers.resolve("jf_alpha")
+    assert (provider.name, voice_id) == ("kokoro", "jf_alpha")
+    provider, voice_id = providers.resolve("kokoro:jf_alpha")
+    assert (provider.name, voice_id) == ("kokoro", "jf_alpha")
 
 
 def test_unknown_provider_is_rejected():
     with pytest.raises(ValueError):
         providers.resolve("nope:whatever")
+
+
+def test_all_voices_get_provider_prefixed_ids():
+    voices = [voice for voice in providers.all_voices() if voice["provider"] == "kokoro"]
+    assert [voice["id"] for voice in voices][0] == "kokoro:jf_alpha"
+    assert all(voice["language"] == "ja_JP" for voice in voices)
 
 
 class FakeProvider:
@@ -105,48 +103,7 @@ def test_unknown_voice_is_rejected(fake):
         speech.get_voice("fake:missing")
 
 
-def test_preview_speaks_a_fixed_sentence_with_the_voice_name(fake):
+def test_preview_speaks_a_fixed_japanese_sentence(fake):
     result = speech.preview_voice("fake:v1")
     assert result == {"audio_id": "0" * 32, "voice": "fake:v1"}
-    assert fake.spoken == [("Hello, this is the jenny dioco voice.", "v1", 1.0)]
-
-
-def fake_piper(monkeypatch, loads):
-    class FakeVoice:
-        @staticmethod
-        def load(model, config_path):
-            loads.append(model)
-            return object()
-
-    package = types.ModuleType("piper")
-    module = types.ModuleType("piper.voice")
-    module.PiperVoice = FakeVoice
-    monkeypatch.setitem(sys.modules, "piper", package)
-    monkeypatch.setitem(sys.modules, "piper.voice", module)
-
-
-def test_only_the_most_recent_voices_stay_loaded(tmp_path, monkeypatch):
-    loads = []
-    fake_piper(monkeypatch, loads)
-    for voice_id in ("en_US-a-low", "en_US-b-low"):
-        write_voice(tmp_path, voice_id, CONFIG)
-    voices.load_voice(tmp_path, "en_US-a-low", 1)
-    voices.load_voice(tmp_path, "en_US-b-low", 1)
-    assert list(voices._loaded) == ["en_US-b-low"]
-    voices.load_voice(tmp_path, "en_US-a-low", 1)
-    assert len(loads) == 3
-
-
-def test_a_loaded_voice_is_not_loaded_twice(tmp_path, monkeypatch):
-    loads = []
-    fake_piper(monkeypatch, loads)
-    for voice_id in ("en_US-a-low", "en_US-b-low"):
-        write_voice(tmp_path, voice_id, CONFIG)
-    for voice_id in ("en_US-a-low", "en_US-b-low", "en_US-a-low"):
-        voices.load_voice(tmp_path, voice_id, 2)
-    assert len(loads) == 2
-
-
-def test_unknown_piper_voice_is_rejected(tmp_path):
-    with pytest.raises(ValueError):
-        voices.load_voice(tmp_path, "missing", 1)
+    assert fake.spoken == [(speech.PREVIEW_TEXT, "v1", 1.0)]

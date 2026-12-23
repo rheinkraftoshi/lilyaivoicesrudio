@@ -12,7 +12,7 @@ from engine import audio_edit, audio_store  # noqa: E402
 from engine import library as store  # noqa: E402
 
 DATA = b"RIFFfake-audio"
-SPEECH = {"source": "speech", "voice": "piper:en_US-amy-low", "text": "Hello world, this is a test."}
+SPEECH = {"source": "speech", "voice": "kokoro:jf_alpha", "text": "Hello world, this is a test."}
 
 
 @pytest.fixture(autouse=True)

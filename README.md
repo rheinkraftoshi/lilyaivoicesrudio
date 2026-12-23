@@ -1,8 +1,8 @@
 # lilyaivoicesrudio
 
-Lily Voice Studio: text-to-speech with Piper, speech-to-text with Whisper, audio editing with ffmpeg and a library of saved audio with export, usable from web pages and from LilyAI over MCP.
+Lily Voice Studio: Japanese text-to-speech with Kokoro-82M, speech-to-text with Whisper, audio editing with ffmpeg and a library of saved audio with export, usable from web pages and from LilyAI over MCP.
 
-Built so far: TTS (phase 1), STT with microphone recording (phase 2), rate limiting, audio editing (phase 3), a voice catalog with a provider layer (phase 4) and the audio library with export (phase 5). Persistent storage on the free plan, job status and extra engines are not built yet (see `plan.md`).
+Built so far: TTS (phase 1), STT with microphone recording (phase 2), rate limiting, audio editing (phase 3), a voice catalog with a provider layer (phase 4), the audio library with export (phase 5) and a Japanese Kokoro-82M TTS engine. Persistent storage on the free plan, job status and extra engines are not built yet (see `plan.md`).
 
 ## Codebase map
 
@@ -18,22 +18,20 @@ Built so far: TTS (phase 1), STT with microphone recording (phase 2), rate limit
 | `api/auth.py` | Bearer-key check shared by every protected route |
 | `api/config.py` | Environment variables, validated at startup |
 | `api/rate_limit.py` | Sliding one-minute window shared by speech, transcription and edit requests |
-| `api/providers.py` | Registry of TTS providers; resolves `provider:voice` ids (a bare id means Piper) |
-| `api/speech.py` | TTS request validation, voice listing, details and previews; notes where each clip came from |
+| `api/providers.py` | Registry of TTS providers; resolves `provider:voice` ids (a bare id means Kokoro) |
+| `api/speech.py` | TTS request validation, Japanese voice listing, details and previews; notes where each clip came from |
 | `api/transcription.py` | STT upload validation, shared by REST and MCP |
 | `api/editing.py` | Upload and edit request validation, shared by REST and MCP |
 | `api/library.py` | Library rules: save, list, get, delete, locate, export; title, tag and size limits |
 | `api/downloads.py` | Signs and checks short-lived download links |
 | `api/mcp.py`, `api/mcp_tools.py` | MCP JSON-RPC handler, and the tool names and schemas |
-| `engine/providers/` | The TTS provider contract (`__init__.py`) and the Piper adapter (`piper.py`) |
-| `engine/voices.py` | Finds Piper voices, reads their details, loads them and unloads the least recently used |
-| `engine/synthesize.py` | Runs Piper and writes a WAV |
+| `engine/providers/` | The TTS provider contract (`__init__.py`) and the Kokoro adapter (`kokoro.py`) |
+| `engine/kokoro_engine.py` | Loads Kokoro-82M ONNX lazily, phonemizes Japanese with Misaki and writes 24 kHz WAV |
 | `engine/transcribe.py` | Loads Whisper (faster-whisper) and returns timestamped segments |
 | `engine/audio_edit.py` | Builds and runs the ffmpeg command; reads clip lengths with ffprobe |
 | `engine/audio_store.py` | Temporary audio files (any format) and their provenance notes: create, look up, expire |
 | `engine/library.py` | Permanent storage: an audio file plus a JSON record per item |
-| `scripts/install-voices.py` | Build-time download of extra Piper voices |
-| `tests/` | Checks that need no Piper, Whisper or ffmpeg |
+| `tests/` | Checks that need no Kokoro model, Whisper or ffmpeg |
 | `Dockerfile`, `render.yaml` | Render deployment (Docker, free plan) |
 
 Python modules use snake_case because Python cannot import hyphenated names. This deviates from the kebab-case rule in `ClAUDE.md`.
@@ -44,13 +42,13 @@ Python modules use snake_case because Python cannot import hyphenated names. Thi
 2. Open the service > Environment and copy `STUDIO_API_KEY`.
 3. Open the service URL, paste the key, press Connect, then Generate. Speech to text is at `/transcribe.html`, audio editing at `/edit.html` and the library at `/library.html`.
 
-The Whisper model (`tiny` by default) is downloaded during the Docker build. To use another size, set the Docker build argument `WHISPER_MODEL`. The image also installs `ffmpeg`.
+The Whisper model (`tiny` by default) is downloaded during the Docker build. To use another size, set the Docker build argument `WHISPER_MODEL`. The image also installs `ffmpeg` and downloads the Kokoro-82M int8 model and voices file into `/models/kokoro`.
 
 ## Voices
 
-Voice ids look like `piper:en_US-lessac-low`; a bare id such as `en_US-lessac-low` still works and means Piper. Two voices are always installed (`lessac` and `ryan`, both English US, low quality). The Dockerfile build argument `EXTRA_VOICES` lists more (default: `en_US-amy-low en_GB-alan-low`); any voice from the `rhasspy/piper-voices` collection can be named by its id. A voice that cannot be downloaded is skipped with a warning in the build log, so check the log if one is missing from the list.
+Voice ids look like `kokoro:jf_alpha`; a bare id such as `jf_alpha` still works and means Kokoro. Five Japanese (`ja_JP`, 24 kHz, one speaker) voices are built in: `jf_alpha` (female, the highest-rated Japanese voice), `jf_gongitsune`, `jf_nezumi`, `jf_tebukuro` (female) and `jm_kumo` (male). The model is Apache-2.0 Kokoro-82M int8 ONNX; these are soft Japanese voices, not anime character voices.
 
-Only `MAX_LOADED_VOICES` voices (default 1) stay in memory. Using a different voice unloads the previous one, so switching voices costs a moment of loading. Installing or removing voices while the service runs is not supported: free Render storage is wiped on restart.
+Japanese text is phonemized with Misaki's cutlet-based G2P (`fugashi`/`unidic-lite`). The model is loaded lazily on the first speech request and stays in memory; only one synthesis runs at a time. Installing or changing models while the service runs is not supported: free Render storage is wiped on restart.
 
 ## Library and export
 
@@ -67,7 +65,7 @@ Generated and edited audio is temporary: it expires after an hour and is lost on
 URL: `https://<your-service>.onrender.com/mcp`, header `Authorization: Bearer <STUDIO_API_KEY>`.
 
 Tools:
-- Voices: `list_voices` (optional `language` prefix such as `en` or `en_GB`), `get_voice_details`, `preview_voice` (says a fixed English sentence in the voice)
+- Voices: `list_voices` (optional `language` prefix such as `ja`), `get_voice_details`, `preview_voice` (says a fixed Japanese sentence in the voice)
 - Audio: `generate_speech`, `get_audio_file`, `transcribe_audio` (give it an `audio_id` or `audio_base64`), `edit_audio` (join clips by `audio_ids`, trim with `start` and `end`, change volume with `gain_db`, convert with `format`; the result is a new `audio_id`)
 - Library: `save_to_library`, `list_library` (filter by `query` or `tag`), `get_library_item`, `delete_library_item`, `export_audio`
 
@@ -85,13 +83,13 @@ See `.env.example`. `STUDIO_API_KEY` is the only required variable.
 
 ## Known limits
 
-- Free Render instances sleep when idle and lose files on restart; generated and edited audio is temporary (default 1 hour), and the library is only durable on a paid plan with a disk.
+- Free Render instances sleep when idle and lose files on restart; generated and edited audio is temporary (default 1 hour), and the library is only durable on a paid plan with a disk. The Kokoro model files are baked into the image so TTS still works after a restart.
 - The library holds at most `MAX_LIBRARY_ITEMS` (default 200) items. Items cannot be renamed or retagged after saving; delete and save again.
 - Download links can be used any number of times until they expire; they are not single-use.
 - One synthesis, one transcription and one ffmpeg job run at a time.
 - `get_audio_file` returns the audio as base64, which is large for long clips; prefer `export_audio`.
 - Transcription and uploads accept files up to 5 MB; transcription is also limited to 120 seconds. An edit joins at most 10 clips totalling 600 seconds.
-- Whisper stays in RAM once used, next to the loaded Piper voices; the free plan's memory may not hold both comfortably.
+- Whisper stays in RAM once used, next to the loaded Kokoro-82M int8 model; the free plan's memory may not hold both comfortably.
 - Speech, transcription and edit requests share one limit of 20 per minute in total (`RATE_LIMIT_PER_MINUTE`). It is counted in memory, so it resets on restart and is not per user. Library calls, voice listing, uploads and downloads are not limited.
-- There is one text-to-speech provider (Piper), so there is no fallback yet when it fails.
-- Voice previews are always an English sentence, even for voices in other languages.
+- There is one text-to-speech provider (Kokoro-82M), so there is no fallback yet when it fails.
+- The first speech request after a cold start loads the Kokoro model and can take a while; previews speak a fixed Japanese sentence.
