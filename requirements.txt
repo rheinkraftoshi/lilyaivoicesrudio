@@ -1,7 +1,8 @@
 fastapi==0.115.6
 uvicorn==0.34.0
 kokoro-onnx==0.6.1
-onnxruntime==1.20.1
+# 1.24.1+ adds int8 ConvInteger kernels required by Kokoro's int8 model.
+onnxruntime==1.32.0
 # Japanese G2P for Kokoro: these wheels avoid a source-built pyopenjtalk and a 1 GB unidic download.
 misaki==0.9.4
 pyopenjtalk-plus==0.4.1.post11
